@@ -339,6 +339,30 @@
   .icon-btn:hover:not(:disabled) { color: var(--err); border-color: #fecaca; background: #fef2f2; }
   .files-summary { font-size: 13px; color: var(--muted); margin: 10px 2px 0; min-height: 18px; }
   .install-fab { margin-top: 12px; }
+
+  /* Motor móvil (celular / tablet) */
+  .motor-movil-card {
+    border: 1px dashed var(--line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    background: var(--soft);
+    margin-top: 10px;
+  }
+  .motor-movil-card .mm-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .motor-movil-card .mm-badge {
+    font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: #fff; color: var(--muted);
+  }
+  .motor-movil-card .mm-badge.ok { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }
+  .motor-movil-card .mm-badge.err { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
+  .motor-movil-card .mm-badge.cargando { color: #92400e; background: #fffbeb; border-color: #fde68a; }
+  .motor-movil-card .mm-ios {
+    font-size: 12px; color: var(--muted); margin-top: 6px;
+    border-top: 1px dashed var(--line); padding-top: 8px;
+  }
+  .mm-progress-wrap { margin-top: 8px; height: 6px; background: var(--soft); border-radius: 999px; overflow: hidden; display: none; }
+  .mm-progress-wrap.active { display: block; }
+  .mm-progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), #818cf8); border-radius: 999px; transition: width 0.2s; }
 </style>
 </head>
 <body>
@@ -423,6 +447,22 @@
       </select>
     </div>
     <p class="footnote" id="motorInfo">Comprobando el motor local…</p>
+
+    <!-- Motor para celular / tablet (se descarga dentro del navegador, sin servidor PC) -->
+    <div class="motor-movil-card" id="motorMovilCard" hidden>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;">
+        <label style="font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin:0;">Motor del celular (sin internet)</label>
+        <span id="motorMovilBadge" class="mm-badge">–</span>
+      </div>
+      <div class="mm-row">
+        <button id="btnDescargarMotorMovil" class="primary" style="padding:9px 14px;font-size:13.5px;">Descargar motor (Wi-Fi)</button>
+        <button id="btnBorrarMotorMovil" class="ghost" style="padding:9px 14px;font-size:13.5px;" hidden>Borrar y liberar espacio</button>
+      </div>
+      <div class="mm-progress-wrap" id="motorMovilProgreso"><div class="mm-progress-bar" id="motorMovilBarra"></div></div>
+      <p id="motorMovilDetalle" class="footnote" style="margin:6px 0 0;font-size:12.5px;"></p>
+      <p class="mm-ios" id="motorMovilAvisoIos" hidden>En iPhone/iPad (Safari) el navegador puede borrar el modelo si necesitas espacio libre; descárgalo de nuevo si deja de funcionar.</p>
+    </div>
+
     <div class="opt-body">
       <label for="email" style="font-size:13.5px;color:var(--ink)">Tu correo electrónico (solo se usa con MyMemory):</label>
       <input type="email" id="email" placeholder="nombre@ejemplo.com" autocomplete="email">
@@ -454,6 +494,113 @@
   const motorSelectEl = document.getElementById('motorSelect');
   const motorInfoEl = document.getElementById('motorInfo');
   const engineBadgeEl = document.getElementById('engineBadge');
+
+  // --- Motor móvil (celular / tablet) ---
+  const motorMovilCard = document.getElementById('motorMovilCard');
+  const motorMovilBadge = document.getElementById('motorMovilBadge');
+  const motorMovilDetalle = document.getElementById('motorMovilDetalle');
+  const motorMovilProgreso = document.getElementById('motorMovilProgreso');
+  const motorMovilBarra = document.getElementById('motorMovilBarra');
+  const motorMovilAvisoIos = document.getElementById('motorMovilAvisoIos');
+  const btnDescargarMotorMovil = document.getElementById('btnDescargarMotorMovil');
+  const btnBorrarMotorMovil = document.getElementById('btnBorrarMotorMovil');
+
+  function actualizarMotorMovilUI() {
+    if (!motorMovilCard) return;
+    const inst = MotorMovil.instalado();
+    const est = MotorMovil.estado();
+    const msg = MotorMovil.mensaje();
+    const mod = MotorMovil.modelo();
+    const tam = MotorMovil.tamañoMB();
+    const ios = MotorMovil.esIOS;
+
+    if (motorMovilAvisoIos) motorMovilAvisoIos.hidden = !ios;
+
+    if (!inst) {
+      motorMovilBadge.textContent = 'No instalado';
+      motorMovilBadge.className = 'mm-badge';
+      motorMovilDetalle.textContent = 'Descarga el modelo para traducir sin internet y sin cuota.';
+      btnDescargarMotorMovil.hidden = false;
+      btnBorrarMotorMovil.hidden = true;
+      motorMovilProgreso.classList.remove('active');
+      motorMovilBarra.style.width = '0%';
+      return;
+    }
+
+    if (est === 'cargando') {
+      motorMovilBadge.textContent = 'Descargando…';
+      motorMovilBadge.className = 'mm-badge cargando';
+      motorMovilDetalle.textContent = msg || 'Descargando modelo del traductor.';
+      btnDescargarMotorMovil.hidden = true;
+      btnBorrarMotorMovil.hidden = false;
+      motorMovilProgreso.classList.add('active');
+      motorMovilBarra.style.width = (MotorMovil.progreso ? MotorMovil.progreso : 0) + '%';
+      return;
+    }
+
+    if (est === 'error') {
+      motorMovilBadge.textContent = 'Error';
+      motorMovilBadge.className = 'mm-badge err';
+      motorMovilDetalle.textContent = msg || 'No se pudo cargar el modelo. Inténtalo de nuevo.';
+      btnDescargarMotorMovil.hidden = false;
+      btnBorrarMotorMovil.hidden = false;
+      motorMovilProgreso.classList.remove('active');
+      motorMovilBarra.style.width = '0%';
+      return;
+    }
+
+    // listo
+    motorMovilBadge.textContent = 'Instalado · sin cuota';
+    motorMovilBadge.className = 'mm-badge ok';
+    motorMovilDetalle.textContent = (mod === 'grande' ? 'Grande (~335 MB)' : 'Liviano') + ' · ' + tam + ' MB aprox. · traduce sin internet.';
+    btnDescargarMotorMovil.hidden = true;
+    btnBorrarMotorMovil.hidden = false;
+    motorMovilProgreso.classList.remove('active');
+    motorMovilBarra.style.width = '100%';
+  }
+
+  async function descargarMotorMovil() {
+    if (!btnDescargarMotorMovil) return;
+    const modelo = (navigator.deviceMemory || 4) > 4 ? 'grande' : 'liviano';
+    btnDescargarMotorMovil.disabled = true;
+    btnDescargarMotorMovil.textContent = 'Descargando…';
+    motorMovilProgreso.classList.add('active');
+    try {
+      await MotorMovil.descargar(modelo);
+      actualizarMotorMovilUI();
+      setStatus('Motor del celular instalado. Ya puedes traducir sin internet.', 'ok');
+    } catch (e) {
+      btnDescargarMotorMovil.disabled = false;
+      btnDescargarMotorMovil.textContent = 'Descargar motor (Wi-Fi)';
+      const msg = e.message || 'No se pudo descargar el motor.';
+      setStatus('Error: ' + msg, 'err');
+      motorMovilDetalle.textContent = msg;
+      actualizarMotorMovilUI();
+    }
+  }
+
+  async function borrarMotorMovil() {
+    if (!btnBorrarMotorMovil) return;
+    btnBorrarMotorMovil.disabled = true;
+    try {
+      await MotorMovil.borrar();
+      actualizarMotorMovilUI();
+      setStatus('Motor del celular borrado. Espacio liberado.', 'ok');
+    } catch (e) {
+      btnBorrarMotorMovil.disabled = false;
+      setStatus('No se pudo borrar el motor.', 'err');
+    }
+  }
+
+  if (btnDescargarMotorMovil) btnDescargarMotorMovil.addEventListener('click', descargarMotorMovil);
+  if (btnBorrarMotorMovil) btnBorrarMotorMovil.addEventListener('click', borrarMotorMovil);
+
+  if (MotorMovil) {
+    MotorMovil.onCambio(actualizarMotorMovilUI);
+    MotorMovil.init().then(actualizarMotorMovilUI);
+  }
+
+  const motorSelectEl = document.getElementById('motorSelect');
   const engineBadgeTextEl = document.getElementById('engineBadgeText');
   const progressWrap = document.getElementById('progressWrap');
   const progressBar = document.getElementById('progressBar');
@@ -540,11 +687,8 @@
   }
 
   async function consultarMotor() {
-    if (!/^https?:$/.test(location.protocol)) {
-      motor = { instalado: false, estado: 'no-servidor', mensaje: '' };
-      actualizarIndicadorMotor();
-      return;
-    }
+    // Incluso en file:// el motor móvil puede responder mediante el intercept
+    // de fetch de motor-movil.js, así que intentamos la consulta igual.
     try {
       const res = await fetch('api/estado', { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -576,6 +720,7 @@
     });
   }
   actualizarIndicadorMotor();
+  actualizarMotorMovilUI();
 
   // ---------- Utilidades de texto ----------
 
