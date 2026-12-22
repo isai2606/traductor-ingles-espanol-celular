@@ -1,9 +1,8 @@
 /* Motor de traducción dentro del navegador (celular / tablet sin servidor PC).
-   No crea botones propios: expone window.MotorMovil para que la app lo controle.
-   Sigue interceptando fetch para /api/estado y /api/traducir por compatibilidad. */
+   No crea botones propios: expone window.MotorMovil para que la app lo controle. */
 (function () {
   const red = window.fetch.bind(window);
-  const CLAVE = 'motor-movil'; // 'grande' | 'liviano' | null
+  const CLAVE = 'motor-movil';
   const GRANDE = 'khabouss/opus-mt-tc-big-en-es-onnx';
   const LIVIANO = 'Xenova/opus-mt-en-es';
 
@@ -143,12 +142,10 @@
     }
   };
 
-  // Detectar iOS / Safari para advertir limitaciones de almacenamiento
   const esIOS = /iPad|iPhone|iPod/.test(navigator.platform) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const esSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 
-  // API expuesta para la app
   window.MotorMovil = {
     instalado: () => !!leer(),
     estado: () => estado,
@@ -165,7 +162,6 @@
     }
   };
 
-  // Si ya hay algo instalado, reportarlo al iniciar
   if (leer()) {
     estado = 'listo';
     avisar();
