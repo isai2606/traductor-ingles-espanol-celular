@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="motor-movil.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Traductor inglés → español</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#4f46e5">
+<meta name="description" content="Traductor inglés → español: traduce textos y archivos al instante con un motor local privado y sin cuota, o con MyMemory.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Traductor">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<style>
+  :root {
+    --bg1: #eef2ff;
+    --bg2: #f8fafc;
+    --card: #ffffff;
+    --ink: #1e293b;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --primary: #4f46e5;
+    --primary-dark: #4338ca;
+    --soft: #f1f5f9;
+    --ok: #059669;
+    --err: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color: var(--ink);
+    background: linear-gradient(160deg, var(--bg1) 0%, var(--bg2) 55%);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 32px 16px 48px;
+  }
+  .card {
+    width: 100%;
+    max-width: 980px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    box-shadow: 0 20px 45px -20px rgba(30, 41, 59, 0.25);
+    padding: 28px;
+  }
+  header { margin-bottom: 20px; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--primary);
+    background: #eef2ff;
+    border-radius: 999px;
+    padding: 5px 12px;
+  }
+  h1 { margin: 12px 0 6px; font-size: 26px; line-height: 1.2; }
+  .sub { margin: 0; color: var(--muted); font-size: 14.5px; }
+  kbd {
+    font-family: inherit;
+    font-size: 12px;
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 1px 6px;
+  }
+  .panels {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  @media (min-width: 780px) {
+    .panels { grid-template-columns: 1fr 1fr; }
+  }
+  .panel { display: flex; flex-direction: column; min-width: 0; }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+  }
+  .panel label {
+    font-size: 12.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+  }
+  .counter { font-size: 12px; color: var(--muted); }
+  textarea, .result {
+    width: 100%;
+    min-height: 250px;
+    max-height: 55vh;
+    overflow: auto;
+    resize: vertical;
+    padding: 14px 16px;
+    border: 1.5px solid var(--line);
+    border-radius: 14px;
+    font-family: inherit;
+    font-size: 15.5px;
+    line-height: 1.55;
+    color: var(--ink);
+    background: #fff;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+  }
+  textarea::placeholder { color: #94a3b8; }
+  .result {
+    background: var(--soft);
+    border-color: var(--soft);
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    resize: vertical;
+    min-height: 250px;
+  }
+  .result .placeholder { color: #94a3b8; font-style: italic; }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+    align-items: center;
+  }
+  button {
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    border-radius: 11px;
+    padding: 11px 20px;
+    cursor: pointer;
+    border: 1.5px solid transparent;
+    transition: background 0.15s, border-color 0.15s, transform 0.05s, opacity 0.15s;
+  }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  .primary { background: var(--primary); color: #fff; }
+  .primary:hover:not(:disabled) { background: var(--primary-dark); }
+  .ghost { background: #fff; border-color: var(--line); color: var(--ink); }
+  .ghost:hover:not(:disabled) { background: var(--soft); border-color: #cbd5e1; }
+  .install { border-color: #c7d2fe; color: var(--primary-dark); background: #eef2ff; }
+  .install:hover:not(:disabled) { background: #e0e7ff; border-color: #a5b4fc; }
+  .install[hidden] { display: none; }
+  .spacer { flex: 1 1 auto; }
+  .progress-wrap {
+    margin-top: 16px;
+    display: none;
+  }
+  .progress-wrap.active { display: block; }
+  .progress-track {
+    height: 7px;
+    background: var(--soft);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--primary), #818cf8);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+  .status {
+    margin: 10px 0 0;
+    min-height: 20px;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .status.ok { color: var(--ok); }
+  .status.err { color: var(--err); }
+  details.opt {
+    margin-top: 18px;
+    border-top: 1px dashed var(--line);
+    padding-top: 14px;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  details.opt summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+  details.opt .opt-body { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  details.opt input[type="email"] {
+    font-family: inherit;
+    font-size: 14px;
+    padding: 8px 12px;
+    border: 1.5px solid var(--line);
+    border-radius: 9px;
+    min-width: 240px;
+    outline: none;
+  }
+  details.opt input[type="email"]:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+  }
+  .head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .engine-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--soft);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 4px 12px 4px 10px;
+  }
+  .engine-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; flex: 0 0 auto; }
+  .engine-badge.local { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }
+  .engine-badge.local .dot { background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18); }
+  .engine-badge.loading { color: #92400e; background: #fffbeb; border-color: #fde68a; }
+  .engine-badge.loading .dot { background: #f59e0b; animation: engine-pulse 1.1s ease-in-out infinite; }
+  .engine-badge.error { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
+  .engine-badge.error .dot { background: #ef4444; }
+  @keyframes engine-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  details.opt select {
+    font-family: inherit;
+    font-size: 14px;
+    padding: 8px 10px;
+    border: 1.5px solid var(--line);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--ink);
+    outline: none;
+  }
+  details.opt select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15); }
+  .footnote { margin: 6px 0 0; font-size: 12.5px; color: #94a3b8; }
+  [hidden] { display: none !important; }
+
+  /* Pestañas */
+  .tabs {
+    display: inline-flex;
+    gap: 4px;
+    background: var(--soft);
+    padding: 4px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+  }
+  .tab {
+    border: none;
+    background: transparent;
+    padding: 9px 18px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .tab:hover { color: var(--ink); background: transparent; }
+  .tab.active {
+    background: #fff;
+    color: var(--primary-dark);
+    box-shadow: 0 1px 3px rgba(30, 41, 59, 0.18);
+  }
+
+  /* Zona para arrastrar archivos */
+  .dropzone {
+    border: 2px dashed #c7d2fe;
+    border-radius: 16px;
+    padding: 34px 20px;
+    text-align: center;
+    cursor: pointer;
+    background: #f8faff;
+    transition: border-color 0.15s, background 0.15s;
+    outline: none;
+  }
+  .dropzone:hover, .dropzone:focus-visible { border-color: var(--primary); background: #eef2ff; }
+  .dropzone.dragover { border-color: var(--primary); background: #e0e7ff; }
+  .dropzone.disabled { opacity: 0.6; pointer-events: none; }
+  .drop-icon { width: 46px; height: 46px; margin: 0 auto 10px; color: var(--primary); }
+  .drop-title { margin: 0 0 4px; font-weight: 700; font-size: 16px; }
+  .drop-sub { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+  .drop-sub .link { color: var(--primary); font-weight: 600; text-decoration: underline; }
+  .drop-formats { margin: 0; font-size: 12.5px; color: #94a3b8; }
+
+  /* Lista de archivos */
+  .file-list {
+    list-style: none;
+    margin: 16px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 330px;
+    overflow: auto;
+  }
+  .file-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+  }
+  .file-item.is-done { border-color: #a7f3d0; background: #f0fdf4; }
+  .file-item.is-error { border-color: #fecaca; background: #fef2f2; }
+  .file-badge {
+    flex: 0 0 auto;
+    min-width: 48px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: var(--primary-dark);
+    background: #e0e7ff;
+    border-radius: 8px;
+    padding: 7px 6px;
+  }
+  .file-item.is-done .file-badge { background: #d1fae5; color: #047857; }
+  .file-item.is-error .file-badge { background: #fee2e2; color: #b91c1c; }
+  .file-info { flex: 1 1 auto; min-width: 0; }
+  .file-name { font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-meta { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .file-meta.ok-text { color: var(--ok); }
+  .file-meta.err-text { color: var(--err); }
+  .file-actions { display: flex; gap: 6px; align-items: center; flex: 0 0 auto; }
+  button.small { padding: 7px 12px; font-size: 13px; border-radius: 9px; }
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 9px;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1;
+  }
+  .icon-btn:hover:not(:disabled) { color: var(--err); border-color: #fecaca; background: #fef2f2; }
+  .files-summary { font-size: 13px; color: var(--muted); margin: 10px 2px 0; min-height: 18px; }
+  .install-fab { margin-top: 12px; }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <div class="head-row">
+      <span class="badge">EN → ES</span>
+      <span class="engine-badge" id="engineBadge" title="Motor de traducción que se está usando"><span class="dot"></span><span id="engineBadgeText">Comprobando motor…</span></span>
+    </div>
+    <h1>Traductor inglés → español</h1>
+    <p class="sub">Pega un texto o sube tus archivos en inglés y obtén la traducción al español en segundos.</p>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Modo de uso">
+    <button class="tab active" id="tabText" type="button" role="tab" aria-selected="true" aria-controls="viewText">Traducir texto</button>
+    <button class="tab" id="tabFiles" type="button" role="tab" aria-selected="false" aria-controls="viewFiles">Traducir archivos</button>
+  </nav>
+
+  <section id="viewText" role="tabpanel" aria-labelledby="tabText">
+    <div class="panels">
+      <div class="panel">
+        <div class="panel-head">
+          <label for="source">Texto en inglés</label>
+          <span class="counter" id="counter">0 caracteres</span>
+        </div>
+        <textarea id="source" lang="en" spellcheck="false" placeholder="Write or paste your English text here…"></textarea>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <label>Traducción al español</label>
+          <span class="counter" id="resultCount"></span>
+        </div>
+        <div id="result" class="result" aria-live="polite"><span class="placeholder">La traducción aparecerá aquí…</span></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="translateBtn" class="primary" type="button">Traducir</button>
+      <button id="copyBtn" class="ghost" type="button" disabled>Copiar traducción</button>
+      <button id="clearBtn" class="ghost" type="button">Limpiar</button>
+    </div>
+  </section>
+
+  <section id="viewFiles" role="tabpanel" aria-labelledby="tabFiles" hidden>
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Elegir archivos en inglés para traducir">
+      <input type="file" id="fileInput" multiple hidden
+             accept=".txt,.md,.markdown,.srt,.vtt,.html,.htm,.docx,.pdf,text/plain,text/markdown,text/html,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+      <svg class="drop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
+      </svg>
+      <p class="drop-title">Arrastra aquí tus archivos en inglés</p>
+      <p class="drop-sub">o <span class="link">haz clic para elegirlos</span> · puedes añadir varios a la vez</p>
+      <p class="drop-formats">Formatos admitidos: TXT · MD · SRT · VTT · HTML · DOCX (Word) · PDF</p>
+    </div>
+
+    <ul class="file-list" id="fileList" hidden aria-label="Archivos añadidos"></ul>
+    <p class="files-summary" id="filesSummary"></p>
+
+    <div class="actions">
+      <button id="translateFilesBtn" class="primary" type="button" disabled>Traducir archivos</button>
+      <button id="downloadAllBtn" class="ghost" type="button" hidden>Descargar traducción</button>
+      <button id="cancelFilesBtn" class="ghost" type="button" hidden>Cancelar</button>
+      <span class="spacer"></span>
+      <button id="clearFilesBtn" class="ghost" type="button" disabled>Vaciar lista</button>
+    </div>
+  </section>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+  </div>
+  <p class="status" id="status" role="status"></p>
+  <button id="installBtn" class="ghost install install-fab" type="button" hidden title="Instala la app en tu dispositivo para abrirla como una aplicación">Instalar app</button>
+
+  <details class="opt">
+    <summary>Ajustes: motor de traducción y cuota</summary>
+    <div class="opt-body">
+      <label for="motorSelect" style="font-size:13.5px;color:var(--ink)">Motor de traducción:</label>
+      <select id="motorSelect">
+        <option value="auto">Automático (recomendado): local si está disponible</option>
+        <option value="local">Solo motor local (sin internet, sin cuota)</option>
+        <option value="nube">Solo MyMemory (en línea)</option>
+      </select>
+    </div>
+    <p class="footnote" id="motorInfo">Comprobando el motor local…</p>
+    <div class="opt-body">
+      <label for="email" style="font-size:13.5px;color:var(--ink)">Tu correo electrónico (solo se usa con MyMemory):</label>
+      <input type="email" id="email" placeholder="nombre@ejemplo.com" autocomplete="email">
+    </div>
+    <p class="footnote">El servicio gratuito MyMemory permite unos 5.000 caracteres al día de forma anónima y unos 50.000 si indicas un correo. El correo solo se envía a MyMemory como parámetro de la consulta; no se guarda en esta página. Con el motor local no hace falta correo ni hay cuota.</p>
+  </details>
+
+  <p class="footnote">Traducción con <strong>motor local</strong> (modelo neuronal OPUS-MT grande, inglés → español, instalado en tu equipo): es privado, sin cuota y funciona sin internet. Si el motor local no está disponible, se usa MyMemory (api.mymemory.translated.net), que necesita conexión y tiene cuota gratuita diaria. Los textos largos se dividen automáticamente en frases.</p>
+  <p class="footnote">El <strong>motor local</strong> incluye un glosario de kinesiología, fisioterapia, rehabilitación y ciencias del ejercicio (unas 190 expresiones: «physical therapy» → fisioterapia, «low back pain» → dolor lumbar, «rotator cuff» → manguito rotador, «skill acquisition» → adquisición de habilidades, etc.), con concordancia de artículo, género y número. El glosario solo se aplica a esos términos; el resto del texto lo traduce el modelo general. Con MyMemory el glosario no interviene.</p>
+  <p class="footnote">En modo archivos con MyMemory, la cuota gratuita se mide en caracteres, así que los documentos largos pueden agotarla (la app te avisará); con el motor local no hay cuota. En Word (.docx) se conservan párrafos, estilos, listas, tablas y encabezados; si un mismo párrafo mezcla formatos (p. ej. una palabra en negrita), el texto traducido puede quedar con el formato del primer fragmento. En Markdown se conserva la sintaxis (títulos, negritas, cursivas, enlaces, tablas y bloques de código, que no se traducen); el texto de los enlaces y de las negritas/cursivas se traduce por separado. En PDF se extrae el texto (solo PDF con texto seleccionable; los escaneados como imagen necesitarían OCR) y se genera un PDF nuevo con la traducción reflowada: conserva el tamaño de página, pero no las imágenes, tablas, columnas ni el diseño original. Los DOC antiguos (.doc) no están admitidos: guárdalos como .docx.</p>
+  <p class="footnote" id="appHint">¿Quieres usarlo como app? Pulsa <strong>Instalar app</strong> o abre esta página desde el servidor incluido (<code>Iniciar traductor.bat</code>) y elige «Instalar aplicación» en el menú del navegador.</p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  const API_URL = 'https://api.mymemory.translated.net/get';
+  const MAX_CHUNK = 450; // límite por petición: 500 bytes
+
+  const sourceEl = document.getElementById('source');
+  const resultEl = document.getElementById('result');
+  const counterEl = document.getElementById('counter');
+  const resultCountEl = document.getElementById('resultCount');
+  const translateBtn = document.getElementById('translateBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const emailEl = document.getElementById('email');
+  const motorSelectEl = document.getElementById('motorSelect');
+  const motorInfoEl = document.getElementById('motorInfo');
+  const engineBadgeEl = document.getElementById('engineBadge');
+  const engineBadgeTextEl = document.getElementById('engineBadgeText');
+  const progressWrap = document.getElementById('progressWrap');
+  const progressBar = document.getElementById('progressBar');
+  const statusEl = document.getElementById('status');
+  const installBtn = document.getElementById('installBtn');
+  const appHint = document.getElementById('appHint');
+
+  let lastTranslation = '';
+  let busy = false;
+  let runId = 0;
+  let activeController = null;
+
+  // ---------- Motor de traducción: local (en tu equipo) o MyMemory (en línea) ----------
+
+  const MOTOR_KEY = 'traductor-motor';
+  let motorModo = 'auto'; // 'auto' | 'local' | 'nube'
+  try {
+    const guardado = localStorage.getItem(MOTOR_KEY);
+    if (guardado === 'auto' || guardado === 'local' || guardado === 'nube') motorModo = guardado;
+  } catch (e) { /* sin almacenamiento disponible: se queda en automático */ }
+
+  let motor = { instalado: false, estado: 'comprobando', mensaje: '' };
+  let motorTimer = null;
+  let ultimoMotorUsado = '';
+
+  if (motorSelectEl) motorSelectEl.value = motorModo;
+
+  function motorLocalUsable() {
+    if (motorModo === 'nube') return false;
+    if (!motor.instalado) return false;
+    return motor.estado !== 'error' && motor.estado !== 'no-instalado';
+  }
+
+  function motorMensajeNoDisponible() {
+    if (!/^https?:$/.test(location.protocol)) {
+      return 'El motor local necesita abrir la app desde «Iniciar traductor.bat» (con el servidor local). Mientras tanto, elige «Automático» o «Solo MyMemory» en Ajustes.';
+    }
+    return 'El motor local no está disponible en este equipo. Elige «Automático» o «Solo MyMemory» en Ajustes, o instala el motor local.';
+  }
+
+  function actualizarIndicadorMotor() {
+    if (!engineBadgeEl || !engineBadgeTextEl) return;
+    engineBadgeEl.classList.remove('local', 'loading', 'error');
+    let clase = '';
+    let texto = '';
+    let titulo = '';
+    let info = '';
+
+    if (motorModo === 'nube') {
+      texto = 'En línea · MyMemory';
+      titulo = 'Has elegido traducir con MyMemory (necesita internet y tiene cuota gratuita diaria).';
+      info = 'Motor elegido: MyMemory (en línea). Necesita internet y tiene una cuota gratuita diaria; puedes ampliarla con tu correo.';
+    } else if (motor.estado === 'listo') {
+      clase = 'local';
+      texto = 'Motor local activo · sin cuota';
+      titulo = 'Las traducciones se hacen en tu propio equipo: privadas, sin cuota y sin internet.';
+      info = 'Motor local listo (OPUS-MT grande, inglés → español). Funciona en tu propio equipo: es privado, sin cuota y sin internet.';
+    } else if (motor.estado === 'cargando' || motor.estado === 'sin-iniciar') {
+      clase = 'loading';
+      texto = 'Cargando motor local…';
+      titulo = 'El motor local se está preparando; la primera traducción puede tardar unos segundos más.';
+      info = 'Cargando el motor local… En unos segundos estará listo.';
+    } else if (motorModo === 'local') {
+      clase = 'error';
+      texto = 'Motor local no disponible';
+      titulo = 'El motor local no está disponible. Cambia a «Automático» o «Solo MyMemory» en Ajustes.';
+      info = (motor.estado === 'error' && motor.mensaje)
+        ? ('El motor local tuvo un problema: ' + motor.mensaje + ' Elige «Automático» o «Solo MyMemory» en Ajustes.')
+        : motorMensajeNoDisponible();
+    } else if (motor.estado === 'error') {
+      texto = 'En línea · MyMemory';
+      titulo = 'El motor local tuvo un problema; se usará MyMemory (en línea).';
+      info = 'El motor local tuvo un problema' + (motor.mensaje ? ': ' + motor.mensaje : '') + '. Se usará MyMemory (en línea).';
+    } else {
+      texto = 'En línea · MyMemory';
+      titulo = 'El motor local no está instalado en este equipo; se usa MyMemory (necesita internet y tiene cuota diaria).';
+      info = 'Motor local no instalado en este equipo. Se usa MyMemory (en línea, con cuota gratuita diaria); puedes ampliarla con tu correo.';
+    }
+
+    if (clase) engineBadgeEl.classList.add(clase);
+    engineBadgeEl.title = titulo;
+    engineBadgeTextEl.textContent = texto;
+    if (motorInfoEl) motorInfoEl.textContent = info;
+  }
+
+  async function consultarMotor() {
+    if (!/^https?:$/.test(location.protocol)) {
+      motor = { instalado: false, estado: 'no-servidor', mensaje: '' };
+      actualizarIndicadorMotor();
+      return;
+    }
+    try {
+      const res = await fetch('api/estado', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      motor = {
+        instalado: !!data.instalado,
+        estado: data.estado || 'desconocido',
+        mensaje: data.mensaje || ''
+      };
+    } catch (e) {
+      motor = { instalado: false, estado: 'no-servidor', mensaje: '' };
+    }
+    actualizarIndicadorMotor();
+    // Mientras el motor local se está cargando (o descargando la primera vez), volver a preguntar.
+    if (motor.estado === 'cargando' || motor.estado === 'sin-iniciar') {
+      if (!motorTimer) {
+        motorTimer = setTimeout(function () { motorTimer = null; consultarMotor(); }, 1200);
+      }
+    }
+  }
+
+  if (motorSelectEl) {
+    motorSelectEl.addEventListener('change', function () {
+      const v = motorSelectEl.value;
+      motorModo = (v === 'local' || v === 'nube') ? v : 'auto';
+      try { localStorage.setItem(MOTOR_KEY, motorModo); } catch (e) { /* ignora */ }
+      actualizarIndicadorMotor();
+      if (motor.estado !== 'listo' && motor.estado !== 'error' && motor.estado !== 'no-instalado') consultarMotor();
+    });
+  }
+  actualizarIndicadorMotor();
+
+  // ---------- Utilidades de texto ----------
+
+  function decodeEntities(str) {
+    if (!str || !/&[#a-z0-9]+;/i.test(str)) return str;
+    const ta = document.createElement('textarea');
+    ta.innerHTML = str;
+    return ta.value;
+  }
+
+  // Divide un trozo demasiado largo por palabras y, si aún así no cabe, por caracteres.
+  function hardSplit(piece, limit) {
+    const words = piece.split(/\s+/).filter(Boolean);
+    const out = [];
+    let cur = '';
+    for (const w of words) {
+      if (!cur) {
+        cur = w;
+      } else if (cur.length + 1 + w.length <= limit) {
+        cur += ' ' + w;
+      } else {
+        out.push(cur);
+        cur = w;
+      }
+    }
+    if (cur) out.push(cur);
+    return out.flatMap(function (p) {
+      if (p.length <= limit) return [p];
+      const parts = [];
+      for (let i = 0; i < p.length; i += limit) parts.push(p.slice(i, i + limit));
+      return parts;
+    });
+  }
+
+  // Palabras que casi nunca terminan una frase ("Dr. Smith", "Fig. 2", "et al.").
+  const ABREVIATURAS_FIN = new Set((
+    'mr mrs ms dr prof sr jr st vs etc no fig figs vol inc ltd co corp jan feb mar apr jun jul aug sep sept ' +
+    'oct nov dec mt ft approx dept est min max pp ed eds al ca cf gen gov sen rep lt col sgt capt rev hon ' +
+    'pres ref refs eq tab sec ch phd'
+  ).split(/\s+/));
+
+  // Divide una línea en frases: solo corta en . ! ? (y cierres) seguidos de espacio o final,
+  // así no rompe decimales (2.5), URLs, correos, abreviaturas ni iniciales.
+  function dividirEnFrases(line) {
+    const out = [];
+    const n = line.length;
+    let inicio = 0;
+    let i = 0;
+    while (i < n) {
+      const c = line[i];
+      if (c !== '.' && c !== '!' && c !== '?') { i++; continue; }
+      let j = i;
+      while (j < n && (line[j] === '.' || line[j] === '!' || line[j] === '?')) j++;
+      let k = j;
+      while (k < n && /["'”’)\]]/.test(line[k])) k++;
+      if (k < n && !/\s/.test(line[k])) { i = j; continue; }
+      const marca = line.slice(i, j);
+      let fin = true;
+      if (marca === '.') {
+        const antes = line.slice(inicio, i);
+        const m = antes.match(/([A-Za-z][A-Za-z.]*)$/);
+        if (m) {
+          const w = m[1].toLowerCase();
+          if (ABREVIATURAS_FIN.has(w)) fin = false;
+          else if (/^[a-z]$/.test(w)) fin = false;
+          else if (/^([a-z]\.)+[a-z]$/.test(w)) fin = false;
+        }
+        if (/(?:^|[\s(¡¿"«'“])([A-Za-z])$/.test(antes)) fin = false;
+      }
+      if (fin) {
+        const s = line.slice(inicio, k).trim();
+        if (s) out.push(s);
+        inicio = k;
+        while (inicio < n && /\s/.test(line[inicio])) inicio++;
+        i = inicio;
+      } else {
+        i = j;
+      }
+    }
+    const cola = line.slice(inicio).trim();
+    if (cola) out.push(cola);
+    return out;
+  }
+
+  // Corta un texto largo por los puntos y coma (el modelo pierde texto si una
+  // frase larga se parte a mitad de cláusula).
+  function partirPorPuntoYComa(s) {
+    const out = [];
+    let ini = 0;
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === ';' && (i + 1 >= s.length || /\s/.test(s[i + 1]))) {
+        out.push(s.slice(ini, i + 1).trim());
+        ini = i + 1;
+      }
+    }
+    const cola = s.slice(ini).trim();
+    if (cola) out.push(cola);
+    return out.filter(Boolean);
+  }
+
+  // Divide una línea en fragmentos <= limit, respetando frases cuando se puede.
+  function chunkLine(line, limit) {
+    const sentences = dividirEnFrases(line);
+    const chunks = [];
+    let cur = '';
+    function addPart(p) {
+      p = String(p || '').trim();
+      if (!p) return;
+      if (p.length > limit) {
+        if (cur) { chunks.push(cur); cur = ''; }
+        for (const part of hardSplit(p, limit)) chunks.push(part);
+      } else if (!cur) {
+        cur = p;
+      } else if (cur.length + 1 + p.length <= limit) {
+        cur += ' ' + p;
+      } else {
+        chunks.push(cur);
+        cur = p;
+      }
+    }
+    for (const s of sentences) {
+      const t = s.trim();
+      if (!t) continue;
+      if (t.length > limit) {
+        for (const parte of partirPorPuntoYComa(t)) addPart(parte);
+      } else {
+        addPart(t);
+      }
+    }
+    if (cur) chunks.push(cur);
+    return chunks;
+  }
+
+  // Plan: una entrada por línea. {blank:true} o {chunks:[...]}.
+  function buildPlan(text) {
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    return lines.map(function (line) {
+      if (!line.trim()) return { blank: true };
+      return { chunks: chunkLine(line.trim(), MAX_CHUNK) };
+    });
+  }
+
+  // ---------- Llamada a la API ----------
+
+  async function requestTranslation(q, email, signal) {
+    const params = new URLSearchParams();
+    params.set('q', q);
+    params.set('langpair', 'en|es');
+    if (email) params.set('de', email);
+
+    const res = await fetch(API_URL + '?' + params.toString(), { signal: signal });
+    if (!res.ok) throw new Error('El servicio respondió con un error (' + res.status + '). Inténtalo de nuevo en unos segundos.');
+
+    let data;
+    try {
+      data = await res.json();
+    } catch (e) {
+      throw new Error('La respuesta del servicio no es válida. Inténtalo de nuevo.');
+    }
+
+    if (data.quotaFinished) {
+      throw new Error('Se ha agotado la cuota diaria gratuita de MyMemory. Prueba mañana o añade tu correo en «Ajustes».');
+    }
+    const status = Number(data.responseStatus);
+    const translated = data.responseData && typeof data.responseData.translatedText === 'string'
+      ? data.responseData.translatedText
+      : '';
+    if (/MYMEMORY WARNING|USED ALL AVAILABLE FREE TRANSLATIONS/i.test(translated)) {
+      throw new Error('Se ha agotado la cuota diaria gratuita de MyMemory. Prueba mañana o añade tu correo en «Ajustes».');
+    }
+    if (status !== 200) {
+      throw new Error('El servicio de traducción devolvió un error' + (data.responseDetails ? ': ' + data.responseDetails : '.'));
+    }
+    if (!translated) {
+      throw new Error('El servicio no devolvió ninguna traducción para un fragmento del texto.');
+    }
+    return decodeEntities(translated);
+  }
+
+  async function myMemoryWithRetry(q, email, signal) {
+    try {
+      return await requestTranslation(q, email, signal);
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw err;
+      // Un reintento tras una pequeña pausa para fallos transitorios de red.
+      await new Promise(function (resolve) { setTimeout(resolve, 900); });
+      if (signal.aborted) throw new DOMException('Abortado', 'AbortError');
+      return await requestTranslation(q, email, signal);
+    }
+  }
+
+  // ---------- Motor local (servidor incluido en el equipo) ----------
+
+  async function requestLocal(q, signal) {
+    let res;
+    try {
+      res = await fetch('api/traducir', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: q }),
+        signal: signal
+      });
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw err;
+      const e = new Error('No se pudo conectar con el motor local.');
+      e.localFallo = true;
+      throw e;
+    }
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* respuesta sin JSON */ }
+    if (!res.ok) {
+      const e = new Error((data && data.error) ? data.error : 'El motor local no pudo traducir el texto.');
+      e.localFallo = true;
+      throw e;
+    }
+    const translated = data && typeof data.translation === 'string' ? data.translation : '';
+    if (!translated) {
+      const e = new Error('El motor local no devolvió ninguna traducción.');
+      e.localFallo = true;
+      throw e;
+    }
+    return translated;
+  }
+
+  // Traduce un fragmento con el motor elegido:
+  //  - Automático: motor local si está disponible; si falla, MyMemory.
+  //  - Solo local: motor local o error claro (sin gastar cuota).
+  //  - Solo MyMemory: siempre la API en línea.
+  async function translateChunkWithRetry(q, email, signal) {
+    if (motorModo === 'local' && !motorLocalUsable()) {
+      throw new Error(motorMensajeNoDisponible());
+    }
+    if (motorLocalUsable()) {
+      try {
+        const out = await requestLocal(q, signal);
+        ultimoMotorUsado = 'local';
+        return out;
+      } catch (err) {
+        if (err && err.name === 'AbortError') throw err;
+        if (motorModo === 'local') throw err;
+        // Automático: si el motor local falla, se sigue con MyMemory.
+        motor = { instalado: motor.instalado, estado: 'error', mensaje: err && err.message ? err.message : 'error' };
+        actualizarIndicadorMotor();
+      }
+    }
+    const out = await myMemoryWithRetry(q, email, signal);
+    ultimoMotorUsado = 'nube';
+    return out;
+  }
+
+  // ---------- Interfaz ----------
+
+  function setStatus(message, kind) {
+    statusEl.textContent = message || '';
+    statusEl.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  function showResult(text) {
+    lastTranslation = text;
+    resultEl.textContent = text;
+    resultCountEl.textContent = text ? text.length.toLocaleString('es') + ' caracteres' : '';
+    copyBtn.disabled = !text;
+  }
+
+  function showPlaceholder() {
+    lastTranslation = '';
+    resultEl.innerHTML = '<span class="placeholder">La traducción aparecerá aquí…</span>';
+    resultCountEl.textContent = '';
+    copyBtn.disabled = true;
+  }
+
+  function setBusy(value) {
+    busy = value;
+    translateBtn.disabled = value;
+    translateBtn.textContent = value ? 'Traduciendo…' : 'Traducir';
+    sourceEl.readOnly = value;
+    progressWrap.classList.toggle('active', value);
+    if (!value) {
+      progressBar.style.width = '0%';
+      sourceEl.readOnly = false;
+    }
+  }
+
+  function cancelCurrent() {
+    runId++;
+    if (activeController) {
+      activeController.abort();
+      activeController = null;
+    }
+    setBusy(false);
+  }
+
+  function updateCounter() {
+    const n = sourceEl.value.length;
+    counterEl.textContent = n.toLocaleString('es') + (n === 1 ? ' carácter' : ' caracteres');
+  }
+
+  sourceEl.addEventListener('input', updateCounter);
+
+  sourceEl.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      if (!busy) doTranslate();
+    }
+  });
+
+  // ---------- Traducción completa ----------
+
+  async function doTranslate() {
+    if (busy) return;
+    const text = sourceEl.value;
+    if (!text.trim()) {
+      showPlaceholder();
+      setStatus('Escribe o pega primero un texto en inglés.', 'err');
+      sourceEl.focus();
+      return;
+    }
+
+    const plan = buildPlan(text);
+    const totalChunks = plan.reduce(function (acc, item) {
+      return acc + (item.chunks ? item.chunks.length : 0);
+    }, 0);
+    if (totalChunks === 0) {
+      showPlaceholder();
+      setStatus('No hay texto que traducir.', 'err');
+      return;
+    }
+
+    const email = emailEl.value.trim();
+    const myRun = ++runId;
+    activeController = new AbortController();
+    const signal = activeController.signal;
+    ultimoMotorUsado = '';
+
+    setBusy(true);
+    setStatus('Traduciendo… 0/' + totalChunks);
+    progressBar.style.width = '0%';
+
+    let done = 0;
+    const outLines = [];
+
+    try {
+      for (const item of plan) {
+        if (myRun !== runId) return; // cancelado o reemplazado
+        if (item.blank) {
+          outLines.push('');
+          continue;
+        }
+        const translatedParts = [];
+        for (const chunk of item.chunks) {
+          if (myRun !== runId) return;
+          const translated = await translateChunkWithRetry(chunk, email, signal);
+          if (myRun !== runId) return;
+          translatedParts.push(translated);
+          done++;
+          const pct = Math.round((done / totalChunks) * 100);
+          progressBar.style.width = pct + '%';
+          setStatus('Traduciendo… ' + done + '/' + totalChunks);
+        }
+        outLines.push(translatedParts.join(' '));
+      }
+
+      if (myRun !== runId) return;
+
+      // Conserva como máximo una línea en blanco entre párrafos.
+      const finalText = outLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+      showResult(finalText);
+      setBusy(false);
+      activeController = null;
+      const motorTxt = ultimoMotorUsado === 'local' ? ' · motor local' : (ultimoMotorUsado === 'nube' ? ' · MyMemory (en línea)' : '');
+      setStatus('Traducción completada (' + totalChunks + (totalChunks === 1 ? ' fragmento' : ' fragmentos') + ')' + motorTxt + '.', 'ok');
+    } catch (err) {
+      if (myRun !== runId) return;
+      setBusy(false);
+      activeController = null;
+      if (err && err.name === 'AbortError') return;
+      const msg = err && err.message ? err.message : 'No se pudo completar la traducción. Comprueba tu conexión a internet.';
+      setStatus('Error: ' + msg, 'err');
+      if (done > 0 && outLines.length > 0) {
+        // Muestra lo que sí se llegó a traducir antes del fallo.
+        const partial = outLines.filter(Boolean).join('\n');
+        if (partial) showResult(partial);
+      }
+    }
+  }
+
+  translateBtn.addEventListener('click', doTranslate);
+
+  clearBtn.addEventListener('click', function () {
+    cancelCurrent();
+    sourceEl.value = '';
+    updateCounter();
+    showPlaceholder();
+    setStatus('');
+    sourceEl.focus();
+  });
+
+  copyBtn.addEventListener('click', async function () {
+    if (!lastTranslation) return;
+    let ok = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(lastTranslation);
+        ok = true;
+      }
+    } catch (e) { /* usa el método alternativo */ }
+    if (!ok) {
+      // Funciona también al abrir el archivo con file://
+      const ta = document.createElement('textarea');
+      ta.value = lastTranslation;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+    }
+    if (ok) {
+      const original = 'Copiar traducción';
+      copyBtn.textContent = '¡Copiado!';
+      setTimeout(function () { copyBtn.textContent = original; }, 1500);
+    } else {
+      setStatus('No se pudo copiar automáticamente. Selecciona el texto y cópialo con Ctrl+C.', 'err');
+    }
+  });
+
+  updateCounter();
+  consultarMotor();
+
+  // ---------- API compartida con el modo archivos ----------
+  window.Traductor = {
+    translateChunk: function (q, email, signal) { return translateChunkWithRetry(q, email, signal); },
+    motorUsado: function () { return ultimoMotorUsado; },
+    splitChunks: chunkLine,
+    MAX_CHUNK: MAX_CHUNK,
+    getEmail: function () { return emailEl.value.trim(); },
+    setStatus: setStatus,
+    setProgress: function (pct) {
+      progressWrap.classList.add('active');
+      progressBar.style.width = pct + '%';
+    },
+    showProgress: function (visible) {
+      progressWrap.classList.toggle('active', !!visible);
+      if (!visible) progressBar.style.width = '0%';
+    }
+  };
+
+  // ---------- Pestañas: texto / archivos ----------
+  const tabText = document.getElementById('tabText');
+  const tabFiles = document.getElementById('tabFiles');
+  const viewText = document.getElementById('viewText');
+  const viewFiles = document.getElementById('viewFiles');
+
+  function switchTab(name) {
+    const showFiles = name === 'files';
+    // Al cambiar de pestaña se cancela cualquier traducción en curso de la otra.
+    if (busy) cancelCurrent();
+    if (window.TraductorArchivos && window.TraductorArchivos.cancel) window.TraductorArchivos.cancel();
+    tabText.classList.toggle('active', !showFiles);
+    tabFiles.classList.toggle('active', showFiles);
+    tabText.setAttribute('aria-selected', String(!showFiles));
+    tabFiles.setAttribute('aria-selected', String(showFiles));
+    viewText.hidden = showFiles;
+    viewFiles.hidden = !showFiles;
+    setStatus('');
+  }
+
+  tabText.addEventListener('click', function () { switchTab('text'); });
+  tabFiles.addEventListener('click', function () { switchTab('files'); });
+
+  // ---------- Modo aplicación (PWA) ----------
+
+  // Registra el service worker solo cuando la página se sirve por http(s) (no con file://).
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* sin service worker la app sigue funcionando */ });
+    });
+  }
+
+  // Botón "Instalar app": aparece cuando el navegador permite instalar la PWA.
+  let deferredPrompt = null;
+
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+  }
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.hidden = false;
+  });
+
+  installBtn.addEventListener('click', async function () {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    try { await deferredPrompt.userChoice; } catch (e) { /* ignora */ }
+    deferredPrompt = null;
+    installBtn.hidden = true;
+  });
+
+  window.addEventListener('appinstalled', function () {
+    deferredPrompt = null;
+    installBtn.hidden = true;
+    setStatus('Aplicación instalada. Ya puedes abrirla desde el menú Inicio o el escritorio.', 'ok');
+  });
+
+  if (isStandalone()) {
+    installBtn.hidden = true;
+    if (appHint) appHint.hidden = true;
+  }
+})();
+</script>
+<script src="archivos.js"></script>
+</body>
+</html>
