@@ -3,7 +3,7 @@
    al instante y funcione sin conexión. Las llamadas a la API de MyMemory (otro dominio) y las
    del motor local (/api/...) nunca se cachean: van directas al servidor. */
 
-const CACHE_NAME = 'traductor-en-es-v12';
+const CACHE_NAME = 'traductor-en-es-v13';
 const APP_SHELL = [
   './',
   './index.html',
