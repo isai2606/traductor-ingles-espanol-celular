@@ -772,7 +772,7 @@
           }
         }
 
-        return { blob: buildZipBlob(items), outName: outputName(fileName) };
+        return { blob: new Blob([buildZipBlob(items)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), outName: outputName(fileName) };
       }
     };
   }
@@ -815,6 +815,13 @@
 
   // Convierte los "items" de pdf.js en filas (mismo renglón) y fragmentos
   // separados por huecos horizontales grandes (columnas, celdas de tabla).
+  function corregirSimbolos(items) {
+    // PDFs de Elsevier: la fuente de símbolos entrega otros códigos (\u0002 es ±, ¼ es =).
+    if (!items.some((i) => /[\u0002-\u0004]|\b[np] ¼/.test(i.str || ''))) return items;
+    const mapa = { '\u0002': '±', '\u0003': '°', '\u0004': '−', '¼': '=' };
+    return items.map((i) => (i.str ? Object.assign({}, i, { str: i.str.replace(/[\u0002-\u0004¼]/g, (c) => mapa[c]) }) : i));
+  }
+
   function buildPdfRows(items) {
     const recs = [];
     for (const it of items || []) {
@@ -1440,7 +1447,7 @@
       try { page = await pdf.getPage(n); } catch (e) { continue; }
       const tc = await page.getTextContent();
       const vp = page.getViewport({ scale: 1 });
-      pages.push({ n: pages.length + 1, width: vp.width, height: vp.height, rows: buildPdfRows(tc.items) });
+      pages.push({ n: pages.length + 1, width: vp.width, height: vp.height, rows: buildPdfRows(corregirSimbolos(tc.items)) });
       try { page.cleanup(); } catch (e) { /* ignora */ }
     }
     try { if (loadingTask && loadingTask.destroy) await loadingTask.destroy(); } catch (e) { /* ignora */ }
@@ -1720,7 +1727,7 @@
       const ctx = canvas.getContext('2d');
       await page.render({ canvasContext: ctx, canvas: canvas, viewport: vpS }).promise;
       const items = [];
-      for (const it of (await page.getTextContent()).items) {
+      for (const it of corregirSimbolos((await page.getTextContent()).items)) {
         if (!it.str.trim()) continue;
         const t = pdfjs.Util.transform(vp.transform, it.transform);
         if (Math.abs(t[1]) > Math.abs(t[0]) * 0.05) continue; // texto girado: se deja igual

@@ -5,6 +5,20 @@ const red = self.fetch.bind(self);
 self.fetch = (u, o) => String(u.url || u).includes(GRANDE) && String(u.url || u).endsWith('/tokenizer.json')
   ? red(new URL('tokenizer-tc-big.json', self.location.href)) : red(u, o);
 
+// El modelo pierde ±, <, ° y =: esas expresiones se dejan tal cual y se traduce lo de alrededor.
+const SIMBOLOS = /((?:\d+(?:[.,]\d+)?\s*)?[±<>≤≥=°−](?:\s*\d+(?:[.,]\d+)?°?)?)/;
+async function frase(f) {
+  const salida = [];
+  for (const [i, parte] of f.split(SIMBOLOS).entries()) {
+    const t = parte.trim();
+    if (!t) continue;
+    if (i % 2 || !/[A-Za-z]{2}/.test(t)) { salida.push(t); continue; }
+    const r = await generador(t, { max_new_tokens: Math.min(448, Math.ceil(t.length * 0.72) + 40), num_beams: 1 });
+    salida.push(r[0].translation_text.trim());
+  }
+  return salida.join(' ').replace(/ ([),.;:])/g, '$1').replace(/\( /g, '(');
+}
+
 let generador;
 self.onmessage = async ({ data }) => {
   try {
@@ -24,8 +38,7 @@ self.onmessage = async ({ data }) => {
         const salida = [];
         for (const f of frases) {
           if (!f.trim()) continue;
-          const r = await generador(f.trim(), { max_new_tokens: Math.min(448, Math.ceil(f.length * 0.72) + 40), num_beams: 1 });
-          salida.push(r[0].translation_text.trim());
+          salida.push(await frase(f.trim()));
         }
         parrafos.push(salida.join(' '));
       }
