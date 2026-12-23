@@ -81,15 +81,15 @@
         estado = 'error';
         mensaje = e.message || 'No se pudo cargar el modelo.';
         progresoActual = 0;
+        cargaPromesa = null; // solo un fallo permite reintentar
         avisar();
         throw e;
       })
-      .finally(() => { cargaPromesa = null; });
     return cargaPromesa;
   }
 
   async function descargar(modelo) {
-    if (cargaPromesa) throw new Error('Ya hay una descarga en curso.');
+    if (estado === 'cargando') throw new Error('Ya hay una descarga en curso.');
     try {
       await cargar(modelo);
       escribir(modelo);
@@ -109,6 +109,7 @@
     estado = 'sin-iniciar';
     mensaje = '';
     progresoActual = 0;
+    if (worker) worker.terminate();
     worker = null;
     cargaPromesa = null;
     avisar();
