@@ -1,0 +1,38 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnóstico del motor</title>
+<body style="font:15px sans-serif;padding:12px">
+<button id="b" style="padding:14px;width:100%">Probar motor liviano</button>
+<pre id="log" style="white-space:pre-wrap;word-break:break-all"></pre>
+<script type="module">
+const t0 = Date.now(), lineas = {};
+const log = (k, v) => {
+  lineas[k] = Math.round((Date.now() - t0) / 1000) + 's  ' + k + ': ' + v;
+  document.getElementById('log').textContent = Object.values(lineas).join('\n');
+};
+addEventListener('error', (e) => log('error', e.message));
+addEventListener('unhandledrejection', (e) => log('error', e.reason && e.reason.message || e.reason));
+log('navegador', navigator.userAgent);
+log('memoria', (navigator.deviceMemory || '?') + ' GB');
+log('wasm', typeof WebAssembly);
+navigator.storage?.estimate().then((e) => log('espacio libre', Math.round((e.quota - e.usage) / 1e6) + ' MB'));
+document.getElementById('b').onclick = async (ev) => {
+  ev.target.disabled = true;
+  try {
+    log('paso 1', 'cargando librería...');
+    const tf = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+    log('paso 1', 'librería OK');
+    log('paso 2', 'descargando modelo...');
+    const g = await tf.pipeline('translation', 'Xenova/opus-mt-en-es', {
+      dtype: 'q8',
+      progress_callback: (p) => p.file && log(p.file, p.status + (p.progress ? ' ' + Math.round(p.progress) + '%' : ''))
+    });
+    log('paso 2', 'modelo OK');
+    log('paso 3', 'traduciendo...');
+    const r = await g('The patient has low back pain.');
+    log('paso 3', r[0].translation_text);
+  } catch (e) {
+    log('FALLÓ', (e && e.message) || e);
+    ev.target.disabled = false;
+  }
+};
+</script></body></html>
