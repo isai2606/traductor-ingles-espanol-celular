@@ -13,6 +13,7 @@
   function avisar() {
     const ev = new CustomEvent('motor-movil-cambio', {
       detail: {
+        texto: String(progresoActual),
         instalado: !!leer(),
         estado,
         mensaje,
@@ -89,9 +90,10 @@
 
   async function descargar(modelo) {
     if (cargaPromesa) throw new Error('Ya hay una descarga en curso.');
-    escribir(modelo);
     try {
       await cargar(modelo);
+      escribir(modelo);
+      setTimeout(() => location.reload(), 1500);
       return { ok: true, modelo };
     } catch (e) {
       if (e.name === 'QuotaExceededError' || /quota|almacenamiento|espacio|cuota|no hay suficiente/i.test(e.message)) {
@@ -147,11 +149,12 @@
   const esSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 
   window.MotorMovil = {
-    instalado: () => !!leer(),
+    instalado: () => !!leer() || estado === 'cargando' || estado === 'error',
     estado: () => estado,
-    mensaje: () => mensaje,
+    mensaje: () => mensaje || (estado === 'cargando' && progresoActual ? 'Descargando ' + progresoActual : ''),
     modelo: () => leer(),
-    tamañoMB,
+    tamañoMB: tamanioMB,
+    get progreso() { return parseInt((String(progresoActual).match(/(\d+)%/) || [0, 0])[1], 10) || 0; },
     esIOS: esIOS || esSafari,
     descargar,
     borrar,
